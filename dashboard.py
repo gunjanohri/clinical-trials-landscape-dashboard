@@ -589,6 +589,103 @@ def build_missing_data_layout(message: str) -> html.Div:
     )
 
 
+
+SEGMENTS_PATH = OUTPUT_DIR / "sponsor_clusters.csv"
+SEGMENT_PROFILES_PATH = OUTPUT_DIR / "sponsor_cluster_profiles.csv"
+
+
+def load_sponsor_segments() -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+    """Load K-means sponsor segments written by sponsor_clustering.py, if present."""
+    if not (SEGMENTS_PATH.exists() and SEGMENT_PROFILES_PATH.exists()):
+        return None, None
+    return pd.read_csv(SEGMENTS_PATH), pd.read_csv(SEGMENT_PROFILES_PATH)
+
+
+def build_segment_scatter(segments: pd.DataFrame) -> go.Figure:
+    fig = px.scatter(
+        segments,
+        x="share_late_phase",
+        y="share_us",
+        size="n_trials",
+        color="segment",
+        hover_name="Sponsor",
+        hover_data={
+            "n_trials": True,
+            "share_early_phase": ":.0%",
+            "share_biologic": ":.0%",
+            "median_duration_yrs": ":.1f",
+            "share_ended_early": ":.0%",
+            "share_late_phase": ":.0%",
+            "share_us": ":.0%",
+            "segment": False,
+        },
+        size_max=38,
+        labels={
+            "share_late_phase": "Share of trials in Phase 3 or 2/3",
+            "share_us": "Share of trials led from the US",
+            "n_trials": "Trials",
+        },
+    )
+    fig.update_xaxes(tickformat=".0%")
+    fig.update_yaxes(tickformat=".0%")
+    fig = style_figure(fig, "Sponsor segments from K-means clustering (bubble size = trial count)")
+    fig.update_layout(legend={"orientation": "h", "y": -0.25, "title": None})
+    return fig
+
+
+def build_segment_section() -> html.Section | None:
+    segments, profiles = load_sponsor_segments()
+    if segments is None or profiles is None:
+        return None
+    table = profiles[["segment", "sponsors", "share_early_phase", "share_late_phase", "share_biologic",
+                      "median_duration_yrs", "share_us", "share_ended_early", "largest_sponsors"]].copy()
+    for col in ["share_early_phase", "share_late_phase", "share_biologic", "share_us", "share_ended_early"]:
+        table[col] = (table[col] * 100).round(0).astype(int).astype(str) + "%"
+    table["median_duration_yrs"] = table["median_duration_yrs"].round(1)
+    table = table.sort_values("sponsors", ascending=False)
+    columns = [
+        ("segment", "Segment"), ("sponsors", "Sponsors"), ("share_early_phase", "Early phase"),
+        ("share_late_phase", "Late phase"), ("share_biologic", "Biologic"), ("median_duration_yrs", "Median duration (yrs)"),
+        ("share_us", "US-led"), ("share_ended_early", "Ended early"), ("largest_sponsors", "Largest sponsors"),
+    ]
+    return html.Section(
+        className="panel table-panel",
+        children=[
+            html.Div(
+                className="panel-heading",
+                children=[
+                    html.H2("Sponsor segments (K-means clustering)"),
+                    html.P(
+                        f"{len(segments)} sponsors with 30+ trials, clustered on 11 standardized portfolio features: "
+                        "size, phase mix, biologic share, median trial duration, US share, share ended early, "
+                        "share started since 2018 and disease concentration. k was chosen by silhouette score "
+                        "(see output/kmeans_k_selection.csv). Segments describe portfolio behavior, not quality."
+                    ),
+                ],
+            ),
+            dcc.Graph(figure=build_segment_scatter(segments), style={"height": 520}),
+            dash_table.DataTable(
+                columns=[{"name": label, "id": col} for col, label in columns],
+                data=table.to_dict("records"),
+                style_as_list_view=True,
+                style_table={"overflowX": "auto"},
+                style_cell={
+                    "fontFamily": "Aptos, Segoe UI, Helvetica Neue, Arial, sans-serif",
+                    "fontSize": "14px",
+                    "padding": "10px 12px",
+                    "textAlign": "left",
+                    "whiteSpace": "normal",
+                    "height": "auto",
+                    "backgroundColor": "rgba(255, 253, 249, 0.96)",
+                    "color": PALETTE["ink"],
+                    "border": "none",
+                },
+                style_header={"backgroundColor": "#efe9dd", "fontWeight": "700", "color": PALETTE["ink"]},
+            ),
+        ],
+    )
+
+
 def build_dashboard_layout() -> html.Div:
     return html.Div(
         className="dashboard-shell",
@@ -862,6 +959,7 @@ def build_dashboard_layout() -> html.Div:
                     )
                 ],
             ),
+            *([segment_section] if (segment_section := build_segment_section()) is not None else []),
             html.Section(
                 className="panel table-panel",
                 children=[
