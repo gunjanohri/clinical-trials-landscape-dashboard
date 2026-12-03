@@ -1,131 +1,76 @@
 # Industry-Sponsored Clinical Trials Landscape
 
-This project turns a raw `ClinicalTrials.gov` CSV export into a cleaner, publishable analysis focused on how `industry-sponsored` drug development clusters by year, geography, phase, intervention type, and disease area.
+**Live dashboard:** https://clinical-trials-landscape-dashboard.onrender.com/
 
-Created with Codex under the direction of Gunjan Ohri.
+An interactive Dash dashboard that turns the full ClinicalTrials.gov export (583,272 records) into a clean, filterable view of industry-sponsored drug development from 2000 to 2026: where trials run, which diseases draw the most activity, how the phase and intervention mix shifts over time and how long trials take.
 
-## Best Public Framing
+## Headline numbers
 
-The most credible first story is not "all clinical trials."
+| Metric | Value |
+| --- | --- |
+| Raw records in the export | 583,272 |
+| Trials in the cleaned comparison set | 61,940 |
+| Inactive trials (available through a toggle) | 9,697 |
+| Share of raw records retained | 10.6% |
+| Median trial duration | 1.9 years |
+| Top country by trial count | United States (29,221), then China (7,595) |
+| Most common condition | Type 2 diabetes mellitus (1,659 trials) |
 
-It is:
+## Scope
 
-`A filtered analysis of industry-sponsored drug, biologic, genetic, and combination-product trials on ClinicalTrials.gov from 2000-2026.`
+Included: industry-funded interventional studies with disclosed phases, testing drug, biological, genetic or combination-product interventions, with start years from 2000 through 2026.
 
-That framing matches the notebook work you already did and avoids overstating what the dataset represents.
+Excluded: device, behavioral, procedural, dietary supplement, diagnostic test and radiation-led studies; healthy-volunteer-only conditions; rows missing core fields. Terminated, withdrawn, suspended and unavailable studies are hidden by default and can be added back with a toggle.
 
-## First-Pass Scope
+## What the dashboard shows
 
-Included:
+- Filters for start year, country, phase, intervention type and condition keyword
+- KPI cards for total trials, top country, leading phase, median duration and leading intervention type
+- Charts for trial starts over time, phase mix, country concentration, condition concentration and duration by phase
+- A searchable trial table with direct links to each ClinicalTrials.gov record
 
-- industry-funded studies
-- interventional studies
-- studies with disclosed phases
-- drug, biological, genetic, and combination-product interventions
-- start years from `2000` through `2026`
+## Sponsor segments (K-means clustering)
 
-Excluded:
+`sponsor_clustering.py` groups the 264 sponsors with 30 or more trials into behavior-based segments, shown in a dedicated section of the dashboard.
 
-- terminated, withdrawn, suspended, and unavailable studies
-- device, behavioral, procedural, dietary supplement, diagnostic test, and radiation-led studies
-- healthy-volunteer-only condition counts
-- rows missing core fields required for the comparison set
+**Features (11, standardized):** portfolio size (log trial count), share of early-phase, Phase 2, late-phase (Phase 3 or 2/3) and Phase 4 trials, share of biologic or genetic interventions, median trial duration, share of US-led trials, share ended early (terminated, withdrawn or suspended), share started since 2018 and concentration in the sponsor's top condition.
 
-## Project Files
+**Choosing k:** K-means was fit for k = 2 to 10 (`n_init` = 20, fixed random seed). The silhouette score peaked at k = 7 (0.196), so 7 segments were used. Separation is moderate, which is typical for portfolio data where sponsors sit on a continuum; segments are best read as archetypes, not hard boundaries.
 
-- [build_clinical_trials_landscape.py](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/build_clinical_trials_landscape.py)
-- [dashboard.py](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/dashboard.py)
-- [project-brief.md](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/project-brief.md)
-- [linkedin-post-draft.md](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/linkedin-post-draft.md)
-- [raw/README.md](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/raw/README.md)
-- [output/README.md](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/output/README.md)
+| Segment | Sponsors | What sets it apart | Largest examples |
+| --- | --- | --- | --- |
+| Late-stage and lifecycle sponsors | 79 | 51% of trials in Phase 3 or 2/3 | Organon, Viatris (Upjohn), Otsuka, Alcon, Teva |
+| Fast-growing ex-US developers | 60 | Only 10% US-led; 83% of trials started since 2018 | Jiangsu HengRui, Chia Tai Tianqing, Chong Kun Dang, Qilu, Innovent |
+| US-centric long-trial developers, high early termination | 52 | 85% US-led; 2.9-year median duration; 27% ended early | Celgene, Incyte, Millennium, MedImmune, Alexion |
+| Large diversified pharma | 31 | About 810 trials each on average; spread across diseases | GSK, Novartis, AstraZeneca, Pfizer, Merck |
+| Focused specialists with short trials | 23 | 35% of trials in one top condition; 1.0-year median duration | Novo Nordisk, Vertex, ViiV, LEO Pharma, Chiesi |
+| Vaccine and biologics specialists | 15 | 81% biologic interventions | Sanofi Pasteur, Novartis Vaccines, CSL Behring, Baxalta, Moderna |
+| Post-approval (Phase 4) sponsors | 4 | 79% Phase 4 trials | Sinovac, China National Biotec Group |
 
-## Quick Start
+Outputs in `output/`: `sponsor_clusters.csv` (each sponsor with features and segment), `sponsor_cluster_profiles.csv`, `kmeans_k_selection.csv` and `.png` (elbow and silhouette) and `sponsor_clusters_pca.png` (2D PCA view). The charts are generated when you run the script.
 
-1. Put the ClinicalTrials.gov export at `raw/ctg-studies.csv`.
-2. Install the Python packages in [requirements.txt](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/requirements.txt).
-3. Run:
+## Method notes
 
-```bash
-cd /Users/gunjan/Documents/Playground/research/clinical-trials-landscape
-python3 build_clinical_trials_landscape.py
-```
+- Intervention type is parsed from labeled prefixes in the `Interventions` field (for example `DRUG:` and `BIOLOGICAL:`).
+- Country comes from the first listed location, so multinational trials are counted once. Treat country counts as directional.
+- Obvious condition synonyms are merged (for example the two spellings of type 2 diabetes).
+- Duration uses parsed start and completion dates, including partial dates. When a start date is missing, the first-posted date is used as a proxy.
 
-4. Launch the dashboard:
-
-```bash
-cd /Users/gunjan/Documents/Playground/research/clinical-trials-landscape
-python3 dashboard.py
-```
-
-5. Review the generated tables, charts, and summary in [output](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/output).
-
-## Expected Outputs
-
-The analysis script writes:
-
-- `cleaned_industry_trials.csv`
-- `dashboard_trials.csv`
-- `trials_by_start_year.csv`
-- `top_conditions.csv`
-- `top_countries.csv`
-- `phase_mix.csv`
-- `intervention_mix.csv`
-- `duration_summary.csv`
-- `summary.json`
-- `summary.md`
-- `.png` charts ready to reuse in a LinkedIn carousel or a short write-up
-
-The dashboard shows:
-
-- filter controls for year, geography, phase, intervention type, and condition keyword
-- KPI cards for total trials, top country, leading phase, median duration, and leading intervention type
-- interactive charts for trend, phase mix, country concentration, condition concentration, and duration by phase
-- a searchable trial table with direct ClinicalTrials.gov links
-
-## Methodology Notes
-
-- Intervention parsing is based on the labeled prefixes inside the `Interventions` field such as `DRUG:` and `BIOLOGICAL:`.
-- Country is inferred from the first listed location, which is useful for directional analysis but not a perfect multinational-trial geography measure.
-- Conditions are normalized lightly for obvious synonym pairs such as `Diabetes Mellitus, Type 2` and `Type 2 Diabetes Mellitus`.
-- Duration is calculated from parsed start and completion dates, using partial dates when only year or year-month are available.
-
-## Good Publishable Angles
-
-- Where industry-sponsored drug development is clustering by country
-- Which disease areas attract the most trial activity
-- How intervention mix changes over time
-- Whether later-stage development is concentrating in a few therapeutic areas
-- How trial duration differs by phase
-
-## Important Caveats
+## Caveats
 
 - This is a registry-based landscape, not a full commercial pipeline database.
-- The output is only as clean as the source labels in `ClinicalTrials.gov`.
-- Country counts are directional because global multi-site studies can span many geographies.
-- The intervention filters make this a `pharma-focused` dataset, not a full census of all clinical research activity.
+- Results are only as clean as the source labels in ClinicalTrials.gov.
 
-## Publishing
+## Run it locally
 
-If you want a live interactive dashboard, use a Python host such as `Render`.
+1. Download the ClinicalTrials.gov CSV export and save it as `raw/ctg-studies.csv` (the raw file is about 421 MB and is not committed).
+2. Install dependencies: `pip install -r requirements.txt`
+3. Build the cleaned tables and charts: `python3 build_clinical_trials_landscape.py`
+4. Build the sponsor segments: `python3 sponsor_clustering.py`
+5. Launch the dashboard: `python3 dashboard.py`
 
-`GitHub Pages` only hosts static HTML, CSS, and JavaScript, so it is a good fit for a report page but not for this Dash app. GitHub documents Pages as a static site hosting service, and Render documents Web Services for dynamic apps that bind to `0.0.0.0` on the assigned port.
+Outputs are written to `output/`, including the cleaned trial table, summary tables by year, country, condition, phase and intervention, and `summary.json`.
 
-Recommended deployment shape:
+## Tools
 
-1. Run `python3 build_clinical_trials_landscape.py` locally.
-2. Commit the smaller `output/dashboard_trials.csv` file, not the raw `421 MB` source export.
-3. Push the project to GitHub.
-4. Create a `Render` Web Service from the repo.
-5. Use the included [render.yaml](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/render.yaml).
-6. Render will install dependencies from [requirements.txt](/Users/gunjan/Documents/Playground/research/clinical-trials-landscape/requirements.txt) and start the app with Gunicorn.
-
-Helpful docs:
-
-- [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages)
-- [GitHub large file limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
-- [Render Web Services](https://render.com/docs/web-services/)
-
-## Attribution
-
-This dashboard project was created with Codex under the direction of Gunjan Ohri.
+Python (pandas, scikit-learn, Plotly, Dash), deployed on Render. Built with AI-assisted coding (OpenAI Codex) under the direction of Gunjan Ohri.
