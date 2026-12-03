@@ -3,3 +3,4 @@ matplotlib>=3.8
 dash>=2.14
 plotly>=5.18
 gunicorn>=23.0
+scikit-learn>=1.3
