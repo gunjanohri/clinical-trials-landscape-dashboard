@@ -801,6 +801,316 @@ def build_disease_area_section() -> html.Section | None:
     )
 
 
+def build_kmeans_table(table: pd.DataFrame, columns: list[tuple[str, str]]) -> dash_table.DataTable:
+    return dash_table.DataTable(
+        columns=[{"name": label, "id": col} for col, label in columns],
+        data=table.to_dict("records"),
+        style_as_list_view=True,
+        style_table={"overflowX": "auto"},
+        style_cell={
+            "fontFamily": "Aptos, Segoe UI, Helvetica Neue, Arial, sans-serif",
+            "fontSize": "14px",
+            "padding": "10px 12px",
+            "textAlign": "left",
+            "whiteSpace": "normal",
+            "height": "auto",
+            "backgroundColor": "rgba(255, 253, 249, 0.96)",
+            "color": PALETTE["ink"],
+            "border": "none",
+        },
+        style_header={"backgroundColor": "#efe9dd", "fontWeight": "700", "color": PALETTE["ink"]},
+    )
+
+
+PORTFOLIO_SHIFT_PATH = OUTPUT_DIR / "portfolio_oncology_shift.csv"
+
+
+def build_oncology_shift_chart(shift: pd.DataFrame) -> go.Figure:
+    shift = shift.sort_values("change_pts")
+    fig = go.Figure()
+    for _, row in shift.iterrows():
+        color = PALETTE["teal"] if row["change_pts"] >= 0 else "#c2410c"
+        fig.add_trace(
+            go.Scatter(
+                x=[row["early_oncology"], row["recent_oncology"]],
+                y=[row["sponsor"], row["sponsor"]],
+                mode="lines",
+                line={"color": color, "width": 3},
+                showlegend=False,
+                hoverinfo="skip",
+            )
+        )
+    fig.add_trace(
+        go.Scatter(
+            x=shift["early_oncology"], y=shift["sponsor"], mode="markers", name="2010-2015",
+            marker={"color": PALETTE["line"], "size": 11, "line": {"color": PALETTE["muted"], "width": 1}},
+            hovertemplate="%{y}<br>2010-2015: %{x:.0%} oncology<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=shift["recent_oncology"], y=shift["sponsor"], mode="markers", name="2020-2025",
+            marker={"color": PALETTE["navy"], "size": 11},
+            customdata=shift["change_pts"],
+            hovertemplate="%{y}<br>2020-2025: %{x:.0%} oncology (%{customdata:+.0f} pts)<extra></extra>",
+        )
+    )
+    fig = style_figure(fig, "Oncology shift: share of each large sponsor's trial starts in oncology")
+    fig.update_xaxes(tickformat=".0%", range=[-0.02, 0.85], title="Share of trial starts in oncology")
+    fig.update_yaxes(title=None)
+    return fig
+
+
+def build_oncology_shift_section() -> html.Section | None:
+    """Oncology share of trial starts for the largest sponsors, from portfolio_clustering.py."""
+    if not PORTFOLIO_SHIFT_PATH.exists():
+        return None
+    shift = pd.read_csv(PORTFOLIO_SHIFT_PATH)
+    up = shift.sort_values("change_pts", ascending=False).iloc[0]
+    down = shift.sort_values("change_pts").iloc[0]
+    return html.Section(
+        className="panel table-panel",
+        children=[
+            html.Div(
+                className="panel-heading",
+                children=[
+                    html.H2("Oncology shift among the largest sponsors"),
+                    html.P(
+                        f"Share of each sponsor's trial starts in oncology, 2010-2015 vs 2020-2025, for the {len(shift)} "
+                        f"largest sponsors with 30+ trials in both periods. {up['sponsor']} moved furthest into oncology "
+                        f"({up['early_oncology']:.0%} to {up['recent_oncology']:.0%}); {down['sponsor']} moved furthest "
+                        f"away ({down['early_oncology']:.0%} to {down['recent_oncology']:.0%}). Oncology here means the "
+                        "trial's primary condition is a cancer."
+                    ),
+                ],
+            ),
+            dcc.Graph(figure=build_oncology_shift_chart(shift), style={"height": 620}),
+        ],
+    )
+
+
+COUNTRY_CLUSTERS_PATH = OUTPUT_DIR / "country_clusters.csv"
+COUNTRY_PROFILES_PATH = OUTPUT_DIR / "country_cluster_profiles.csv"
+COUNTRY_SEGMENT_COLORS = {
+    "Growing home-grown markets": "#0f766e",
+    "Mature hubs losing share": "#64748b",
+    "Early-phase hubs": "#7c3aed",
+    "Late-stage trial sites": "#c2410c",
+    "Steady mixed markets": "#1d4ed8",
+}
+
+
+def build_country_section() -> html.Section | None:
+    """Country development profiles from country_clustering.py."""
+    if not (COUNTRY_CLUSTERS_PATH.exists() and COUNTRY_PROFILES_PATH.exists()):
+        return None
+    countries = pd.read_csv(COUNTRY_CLUSTERS_PATH)
+    profiles = pd.read_csv(COUNTRY_PROFILES_PATH)
+    fig = px.scatter(
+        countries,
+        x="share_early",
+        y="share_late",
+        size="n_trials",
+        color="segment",
+        color_discrete_map=COUNTRY_SEGMENT_COLORS,
+        text="country",
+        hover_name="country",
+        hover_data={
+            "n_trials": True,
+            "growth_pct": ":.0f",
+            "share_domestic": ":.0%",
+            "share_early": ":.0%",
+            "share_late": ":.0%",
+            "segment": False,
+            "country": False,
+        },
+        size_max=45,
+        labels={
+            "share_early": "Share of trials in Phase 1 or 1/2",
+            "share_late": "Share of trials in Phase 3 or 2/3",
+            "n_trials": "Trials",
+            "growth_pct": "Growth 2020-25 vs 2014-19 (%)",
+            "share_domestic": "Run by home sponsors",
+        },
+    )
+    fig.update_traces(textposition="top center", textfont={"size": 11})
+    fig.update_xaxes(tickformat=".0%")
+    fig.update_yaxes(tickformat=".0%")
+    fig = style_figure(fig, "Country roles in drug development, colored by K-means segment")
+    fig.update_layout(legend={"orientation": "h", "y": -0.2, "title": None})
+
+    table = profiles[["segment", "countries", "trials", "growth_pct", "share_early", "share_late",
+                      "share_domestic", "members"]].copy()
+    table["growth_pct"] = table["growth_pct"].round(0).astype(int).map(lambda v: f"{v:+d}%")
+    for col in ["share_early", "share_late", "share_domestic"]:
+        table[col] = (table[col] * 100).round(0).astype(int).astype(str) + "%"
+    columns = [
+        ("segment", "Segment"), ("countries", "Countries"), ("trials", "Trials"), ("growth_pct", "Avg growth"),
+        ("share_early", "Early phase"), ("share_late", "Late phase"), ("share_domestic", "Run by home sponsors"),
+        ("members", "Countries in segment"),
+    ]
+    overall = countries["silhouette"].mean()
+    return html.Section(
+        className="panel table-panel",
+        children=[
+            html.Div(
+                className="panel-heading",
+                children=[
+                    html.H2("Country development profiles (K-means clustering)"),
+                    html.P(
+                        f"{len(countries)} countries with 150+ trials, clustered on four standardized features: growth in "
+                        "trial starts (2020-2025 vs 2014-2019), early-phase share, late-phase share and the share of trials "
+                        "run by home sponsors (sponsors that run at least half their trials in that country). Country is the "
+                        f"first listed trial location. k was chosen by silhouette score (overall {overall:.2f})."
+                    ),
+                ],
+            ),
+            dcc.Graph(figure=fig, style={"height": 600}),
+            build_kmeans_table(table, columns),
+        ],
+    )
+
+
+DURATION_CLUSTERS_PATH = OUTPUT_DIR / "duration_clusters.csv"
+DURATION_PROFILES_PATH = OUTPUT_DIR / "duration_cluster_profiles.csv"
+DURATION_SEGMENT_COLORS = {
+    "Short trials": "#0f766e",
+    "Medium-length trials": "#ca8a04",
+    "Long trials": "#c2410c",
+}
+
+
+def build_duration_section() -> html.Section | None:
+    """Trial length by disease area from duration_clustering.py."""
+    import numpy as np
+
+    if not (DURATION_CLUSTERS_PATH.exists() and DURATION_PROFILES_PATH.exists()):
+        return None
+    areas = pd.read_csv(DURATION_CLUSTERS_PATH)
+    profiles = pd.read_csv(DURATION_PROFILES_PATH)
+    # Growth runs from about -95% to +370%, so the axis uses the log of the start ratio
+    # with tick labels in percent; equal distances mean equal multiples.
+    areas["growth_axis"] = np.log2(1 + areas["growth_pct"] / 100)
+    areas["label"] = ""
+    top = areas.sort_values("n_trials", ascending=False).groupby("segment").head(4).index
+    areas.loc[top, "label"] = areas.loc[top, "disease_area"]
+    extremes = [areas["growth_axis"].idxmax(), areas["growth_axis"].idxmin()]
+    areas.loc[extremes, "label"] = areas.loc[extremes, "disease_area"]
+    fig = px.scatter(
+        areas,
+        x="growth_axis",
+        y="phase3_median_yrs",
+        size="recent_sponsors",
+        color="segment",
+        color_discrete_map=DURATION_SEGMENT_COLORS,
+        category_orders={"segment": list(DURATION_SEGMENT_COLORS)},
+        text="label",
+        hover_name="disease_area",
+        hover_data={
+            "n_trials": True,
+            "phase2_median_yrs": ":.1f",
+            "phase3_median_yrs": ":.1f",
+            "share_over_3_yrs": ":.0%",
+            "growth_pct": ":.0f",
+            "recent_sponsors": True,
+            "share_ended_early": ":.0%",
+            "growth_axis": False,
+            "segment": False,
+            "label": False,
+        },
+        size_max=45,
+        labels={
+            "phase2_median_yrs": "Median Phase 2 trial length (years)",
+            "phase3_median_yrs": "Median Phase 3 trial length (years)",
+            "share_over_3_yrs": "Trials lasting 3+ years",
+            "growth_pct": "Growth in trial starts (%)",
+            "growth_axis": "Growth in trial starts, 2020-2025 vs 2014-2019",
+            "recent_sponsors": "Sponsors starting trials 2020-2025",
+            "share_ended_early": "Ended early",
+            "n_trials": "Trials",
+        },
+    )
+    fig.add_vline(x=0, line_width=1, line_color=PALETTE["muted"])
+    ticks = [-90, -75, -50, 0, 100, 200, 400]
+    fig.update_xaxes(tickvals=[np.log2(1 + v / 100) for v in ticks], ticktext=[f"{v:+d}%" if v else "0%" for v in ticks])
+    fig.update_traces(textposition="top center", textfont={"size": 10},
+                      marker={"opacity": 0.75, "line": {"width": 0.6, "color": "white"}})
+    fig = style_figure(fig, "Trial length vs growth, bubble size = crowding (sponsors starting trials since 2020)")
+    fig.update_layout(legend={"orientation": "h", "y": -0.18, "title": None})
+
+    early_fig = px.scatter(
+        areas,
+        x="share_ended_early",
+        y="phase3_median_yrs",
+        size="recent_sponsors",
+        color="segment",
+        color_discrete_map=DURATION_SEGMENT_COLORS,
+        category_orders={"segment": list(DURATION_SEGMENT_COLORS)},
+        text="label",
+        hover_name="disease_area",
+        hover_data={"share_ended_early": ":.0%", "phase3_median_yrs": ":.1f", "recent_sponsors": True,
+                    "n_trials": True, "segment": False, "label": False},
+        size_max=45,
+        labels={
+            "share_ended_early": "Share of trials ended early (terminated, withdrawn or suspended)",
+            "phase3_median_yrs": "Median Phase 3 trial length (years)",
+            "recent_sponsors": "Sponsors starting trials 2020-2025",
+            "n_trials": "Trials",
+        },
+    )
+    early_fig.update_traces(textposition="top center", textfont={"size": 10},
+                            marker={"opacity": 0.75, "line": {"width": 0.6, "color": "white"}})
+    early_fig.update_xaxes(tickformat=".0%")
+    corr = areas["phase3_median_yrs"].corr(areas["share_ended_early"])
+    early_fig = style_figure(early_fig, f"Longer trials end early more often (correlation {corr:.1f}; bubble size = crowding)")
+    early_fig.update_layout(legend={"orientation": "h", "y": -0.18, "title": None})
+
+    table = profiles[["segment", "areas", "phase2_median_yrs", "phase3_median_yrs", "share_over_3_yrs",
+                      "growth_pct", "recent_sponsors", "share_ended_early", "silhouette", "examples"]].copy()
+    table["share_ended_early"] = (table["share_ended_early"] * 100).round(0).astype(int).astype(str) + "%"
+    table["recent_sponsors"] = table["recent_sponsors"].round(0).astype(int)
+    table["growth_pct"] = table["growth_pct"].round(0).astype(int).map(lambda v: f"{v:+d}%")
+    for col in ["phase2_median_yrs", "phase3_median_yrs"]:
+        table[col] = table[col].round(1)
+    table["share_over_3_yrs"] = (table["share_over_3_yrs"] * 100).round(0).astype(int).astype(str) + "%"
+    table["silhouette"] = table["silhouette"].round(2)
+    columns = [
+        ("segment", "Segment"), ("areas", "Disease areas"), ("phase2_median_yrs", "Median Phase 2 (yrs)"),
+        ("phase3_median_yrs", "Median Phase 3 (yrs)"), ("share_over_3_yrs", "Trials lasting 3+ years"),
+        ("growth_pct", "Growth in starts"), ("recent_sponsors", "Median sponsors since 2020"),
+        ("share_ended_early", "Ended early"),
+        ("silhouette", "Silhouette"), ("examples", "Largest disease areas"),
+    ]
+    overall = areas["silhouette"].mean()
+    return html.Section(
+        className="panel table-panel",
+        children=[
+            html.Div(
+                className="panel-heading",
+                children=[
+                    html.H2("Trial length by disease (K-means clustering)"),
+                    html.P(
+                        f"{len(areas)} disease areas with 100+ trials, clustered on the median length of their Phase 2 and "
+                        "Phase 3 trials. Comparing within phase keeps phase mix from driving the result. Long groups are "
+                        "mostly cancers, where trials run until enough patients progress or die; short groups are chronic "
+                        f"conditions measured on quick markers such as blood sugar or blood pressure (overall silhouette {overall:.2f}). "
+                        "The chart sets each area's Phase 3 length against growth in its trial starts (2020-2025 vs "
+                        "2014-2019); bubble size shows crowding, the number of sponsors starting trials since 2020. "
+                        "Growth and crowding are context, not clustering features."
+                    ),
+                ],
+            ),
+            dcc.Graph(figure=fig, style={"height": 620}),
+            dcc.Graph(figure=early_fig, style={"height": 560}),
+            html.P(
+                "Part of this link is mechanical: a longer trial has more time in which to be stopped.",
+                style={"color": PALETTE["muted"]},
+            ),
+            build_kmeans_table(table, columns),
+        ],
+    )
+
+
 def build_dashboard_layout() -> html.Div:
     return html.Div(
         className="dashboard-shell",
@@ -1079,8 +1389,10 @@ def build_dashboard_layout() -> html.Div:
                     )
                 ],
             ),
+            *([duration_section] if (duration_section := build_duration_section()) is not None else []),
             *([area_section] if (area_section := build_disease_area_section()) is not None else []),
-            *([segment_section] if (segment_section := build_segment_section()) is not None else []),
+            *([country_section] if (country_section := build_country_section()) is not None else []),
+            *([shift_section] if (shift_section := build_oncology_shift_section()) is not None else []),
             html.Section(
                 className="panel table-panel",
                 children=[
