@@ -6,15 +6,15 @@ Filtered `ClinicalTrials.gov` export focused on industry-sponsored interventiona
 
 ## Headline Metrics
 
-- raw trial rows: 583272
-- comparable rows before inactive filter: 71637
-- cleaned trial count: 61940
-- inactive rows available via toggle: 9697
-- excluded rows: 521332
-- retained share: 10.6%
+- raw trial rows: 614613
+- comparable rows before inactive filter: 73220
+- cleaned trial count: 63163
+- inactive rows available via toggle: 10057
+- excluded rows: 551450
+- retained share: 10.3%
 - start-year window represented: 2000 to 2026
-- median duration in years: 1.9
-- mean duration in years: 2.56
+- median duration in years: 1.8
+- mean duration in years: 2.43
 
 ## Core Filter Steps
 
@@ -28,19 +28,19 @@ Filtered `ClinicalTrials.gov` export focused on industry-sponsored interventiona
 
 ## Top Countries
 
-- United States: 29221
-- China: 7595
-- Japan: 2340
-- South Korea: 1934
-- Germany: 1776
+- United States: 29702
+- China: 8391
+- Japan: 2362
+- South Korea: 1998
+- Germany: 1784
 
 ## Top Conditions
 
-- Type 2 Diabetes Mellitus: 1659
-- Advanced Solid Tumor: 1119
-- Solid Tumor: 947
+- Type 2 Diabetes Mellitus: 1680
+- Advanced Solid Tumor: 1173
+- Solid Tumor: 980
 - Asthma: 933
-- Breast Cancer: 757
+- Breast Cancer: 756
 
 ## Reminder
 

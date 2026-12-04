@@ -1,11 +1,11 @@
 {
-  "raw_trial_count": 583272,
-  "comparable_trial_count": 71637,
-  "cleaned_trial_count": 61940,
-  "inactive_trial_count": 9697,
-  "excluded_trial_count": 521332,
-  "retained_pct": 10.6,
-  "excluded_pct": 89.4,
+  "raw_trial_count": 614613,
+  "comparable_trial_count": 73220,
+  "cleaned_trial_count": 63163,
+  "inactive_trial_count": 10057,
+  "excluded_trial_count": 551450,
+  "retained_pct": 10.3,
+  "excluded_pct": 89.7,
   "start_year_min": 2000,
   "start_year_max": 2026,
   "filter_steps": [
@@ -20,15 +20,15 @@
   "top_conditions": [
     {
       "Condition": "Type 2 Diabetes Mellitus",
-      "Trial Count": 1659
+      "Trial Count": 1680
     },
     {
       "Condition": "Advanced Solid Tumor",
-      "Trial Count": 1119
+      "Trial Count": 1173
     },
     {
       "Condition": "Solid Tumor",
-      "Trial Count": 947
+      "Trial Count": 980
     },
     {
       "Condition": "Asthma",
@@ -36,84 +36,84 @@
     },
     {
       "Condition": "Breast Cancer",
-      "Trial Count": 757
+      "Trial Count": 756
     }
   ],
   "top_countries": [
     {
       "Country": "United States",
-      "Trial Count": 29221
+      "Trial Count": 29702
     },
     {
       "Country": "China",
-      "Trial Count": 7595
+      "Trial Count": 8391
     },
     {
       "Country": "Japan",
-      "Trial Count": 2340
+      "Trial Count": 2362
     },
     {
       "Country": "South Korea",
-      "Trial Count": 1934
+      "Trial Count": 1998
     },
     {
       "Country": "Germany",
-      "Trial Count": 1776
+      "Trial Count": 1784
     }
   ],
   "intervention_mix": [
     {
       "Intervention Type": "DRUG",
-      "Trial Count": 54372
+      "Trial Count": 55478
     },
     {
       "Intervention Type": "BIOLOGICAL",
-      "Trial Count": 6993
+      "Trial Count": 7070
     },
     {
       "Intervention Type": "COMBINATION_PRODUCT",
-      "Trial Count": 318
+      "Trial Count": 346
     },
     {
       "Intervention Type": "GENETIC",
-      "Trial Count": 257
+      "Trial Count": 269
     }
   ],
   "phase_mix": [
     {
       "Phase": "PHASE3",
-      "Trial Count": 17763
+      "Trial Count": 17955
     },
     {
       "Phase": "PHASE1",
-      "Trial Count": 16760
+      "Trial Count": 17289
     },
     {
       "Phase": "PHASE2",
-      "Trial Count": 16266
+      "Trial Count": 16532
     },
     {
       "Phase": "PHASE4",
-      "Trial Count": 5034
+      "Trial Count": 5046
     },
     {
       "Phase": "PHASE1|PHASE2",
-      "Trial Count": 4570
+      "Trial Count": 4757
     },
     {
       "Phase": "PHASE2|PHASE3",
-      "Trial Count": 1153
+      "Trial Count": 1185
     },
     {
       "Phase": "EARLY_PHASE1",
-      "Trial Count": 394
+      "Trial Count": 399
     }
   ],
   "duration_years": {
-    "count": 54106.0,
-    "mean": 2.56,
-    "median": 1.9,
+    "count": 62176.0,
+    "mean": 2.43,
+    "median": 1.8,
     "min": 0.0,
-    "max": 50.5
+    "max": 50.0
   }
 }
