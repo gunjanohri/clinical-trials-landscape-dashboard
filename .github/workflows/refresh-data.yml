@@ -1,7 +1,7 @@
 name: Refresh ClinicalTrials.gov data
 
 # Run by hand from the Actions tab: downloads the current registry, rebuilds the
-# landscape and both K-means analyses, and commits the refreshed outputs.
+# landscape and the K-means analyses, and commits the refreshed outputs.
 # Render redeploys the live dashboard when the commit lands.
 on:
   workflow_dispatch:
@@ -41,8 +41,11 @@ jobs:
 
       - name: Rebuild the K-means analyses
         run: |
-          python sponsor_clustering.py
+          python duration_clustering.py
           python disease_area_clustering.py
+          python country_clustering.py
+          python portfolio_clustering.py
+          python sponsor_clustering.py
 
       - name: Commit refreshed outputs
         run: |
