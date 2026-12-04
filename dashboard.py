@@ -710,6 +710,13 @@ def build_disease_area_section() -> html.Section | None:
     areas = pd.read_csv(AREA_CLUSTERS_PATH)
     profiles = pd.read_csv(AREA_PROFILES_PATH)
     areas["Growth (%)"] = ((2 ** areas["growth"]) - 1) * 100
+    breakout = ""
+    if "Obesity" in set(areas["Disease area"]):
+        ob = areas.loc[areas["Disease area"] == "Obesity"].iloc[0]
+        breakout = (
+            f" (for example, obesity grew {ob['Growth (%)']:.0f}% but clusters with the "
+            f"{ob['segment'].lower()} segment)"
+        )
     fig = px.scatter(
         areas,
         x="recent_sponsors",
@@ -767,8 +774,7 @@ def build_disease_area_section() -> html.Section | None:
                         f"{len(areas)} disease areas with 100+ trials, clustered on six standardized features: size, "
                         "growth in trial starts (2020-2025 vs 2014-2019), late-phase share, biologic share, number of "
                         "sponsors active since 2020 and median trial duration. COVID-19 is excluded as a pandemic outlier. "
-                        "Segments describe each group's average; individual areas can differ (obesity grew 353% but "
-                        "clusters with large, mature metabolic areas)."
+                        f"Segments describe each group's average; individual areas can differ{breakout}."
                     ),
                 ],
             ),
