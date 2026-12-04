@@ -1,0 +1,4 @@
+segment,areas,phase2_median_yrs,phase3_median_yrs,share_over_3_yrs,recent_sponsors,share_ended_early,growth_pct,examples,silhouette
+Short trials,42,1.1,1.775,0.12139834215820645,44.5,0.10019484597407431,-9.569377990430624,Type 2 diabetes; Hypertension; Pain; Asthma; Rheumatoid arthritis; COPD; Psoriasis; Influenza,0.6116147076231524
+Medium-length trials,19,2.25,3.4,0.39985736201351285,56.0,0.17621831638835767,35.72337717437421,Colorectal cancer; Prostate cancer; HIV; Alzheimer's disease; Pancreatic cancer; Gastric cancer; Macular disease; Multiple sclerosis,0.35574663672574236
+Long trials,18,3.2,4.85,0.5996439079612079,129.5,0.22417199825669704,36.90999706830843,Non-small cell lung cancer; Breast cancer; Ovarian cancer; Multiple myeloma; Melanoma; Acute myeloid leukemia; Head and neck cancer; Non-Hodgkin lymphoma,0.5583244056679327

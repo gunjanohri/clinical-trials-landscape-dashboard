@@ -1,0 +1,5 @@
+segment,countries,trials,growth_pct,share_early,share_late,share_domestic,members,silhouette
+Growing home-grown markets,7,48066,43.020995666672945,0.3705012895295655,0.26248535031659687,0.6607747234339685,United States; China; South Korea; India; Taiwan; Spain; Mexico,0.25986100364244663
+Mature hubs losing share,12,9855,-32.1792634689682,0.28340323574279863,0.2778799303964374,0.19906137347710007,Japan; Germany; Belgium; France; Canada; Austria; Italy; Denmark; Bulgaria; Czechia; Finland; Switzerland,0.46404754431733797
+Early-phase hubs,5,4011,-7.689715759134463,0.5489397525375302,0.0999933032087936,0.31653819381407616,Australia; United Kingdom; Netherlands; Israel; Sweden,0.16924398487872075
+Late-stage trial sites,3,1407,1.073266645612958,0.13278257632135917,0.5509237792454335,0.3837328906109327,Brazil; Russia; Argentina,0.3372074100679307
