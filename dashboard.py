@@ -536,6 +536,12 @@ def build_year_marks(min_year: int, max_year: int) -> dict[int, str]:
 
 TRIALS_DF, LOAD_ERROR = load_dashboard_dataset()
 PROJECT_SUMMARY = load_project_summary()
+SNAPSHOT_PATH = OUTPUT_DIR / "data_snapshot.json"
+DATA_AS_OF = (
+    json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8")).get("data_timestamp", "")[:10]
+    if SNAPSHOT_PATH.exists()
+    else ""
+)
 
 if TRIALS_DF is not None and not TRIALS_DF.empty:
     YEAR_MIN = int(TRIALS_DF["Start Year"].min())
@@ -686,6 +692,109 @@ def build_segment_section() -> html.Section | None:
     )
 
 
+AREA_CLUSTERS_PATH = OUTPUT_DIR / "disease_area_clusters.csv"
+AREA_PROFILES_PATH = OUTPUT_DIR / "disease_area_cluster_profiles.csv"
+AREA_SEGMENT_COLORS = {
+    "Crowded and hot": "#c2410c",
+    "Less crowded, growing (white-space candidates)": "#0f766e",
+    "Large and mature": "#1d4ed8",
+    "Fading": "#64748b",
+    "Vaccines and biologics": "#7c3aed",
+}
+
+
+def build_disease_area_section() -> html.Section | None:
+    """Disease-area map from disease_area_clustering.py: growth vs crowding, colored by K-means segment."""
+    if not (AREA_CLUSTERS_PATH.exists() and AREA_PROFILES_PATH.exists()):
+        return None
+    areas = pd.read_csv(AREA_CLUSTERS_PATH)
+    profiles = pd.read_csv(AREA_PROFILES_PATH)
+    areas["Growth (%)"] = ((2 ** areas["growth"]) - 1) * 100
+    fig = px.scatter(
+        areas,
+        x="recent_sponsors",
+        y="Growth (%)",
+        size="n_trials",
+        color="segment",
+        color_discrete_map=AREA_SEGMENT_COLORS,
+        hover_name="Disease area",
+        hover_data={
+            "n_trials": True,
+            "recent_sponsors": True,
+            "Growth (%)": ":.0f",
+            "share_late_phase": ":.0%",
+            "share_biologic": ":.0%",
+            "median_duration_yrs": ":.1f",
+            "segment": False,
+        },
+        log_x=True,
+        size_max=40,
+        labels={
+            "recent_sponsors": "Distinct sponsors starting trials 2020-2025 (log scale)",
+            "n_trials": "Trials",
+            "share_late_phase": "Late phase",
+            "share_biologic": "Biologic",
+            "median_duration_yrs": "Median duration (yrs)",
+        },
+    )
+    fig.add_hline(y=0, line_width=1, line_color=PALETTE["muted"])
+    fig.update_yaxes(ticksuffix="%", title="Growth in trial starts, 2020-2025 vs 2014-2019")
+    fig.update_xaxes(tickvals=[5, 10, 20, 50, 100, 200, 400], ticktext=["5", "10", "20", "50", "100", "200", "400"])
+    fig = style_figure(fig, "Disease-area map: growth vs crowding, colored by K-means segment")
+    fig.update_layout(legend={"orientation": "h", "y": -0.25, "title": None})
+
+    table = profiles[["segment", "areas", "growth_pct", "recent_sponsors", "share_late_phase",
+                      "share_biologic", "median_duration_yrs", "largest_areas", "fastest_growing"]].copy()
+    table["growth_pct"] = table["growth_pct"].round(0).astype(int).map(lambda v: f"{v:+d}%")
+    table["recent_sponsors"] = table["recent_sponsors"].round(0).astype(int)
+    for col in ["share_late_phase", "share_biologic"]:
+        table[col] = (table[col] * 100).round(0).astype(int).astype(str) + "%"
+    table["median_duration_yrs"] = table["median_duration_yrs"].round(1)
+    columns = [
+        ("segment", "Segment"), ("areas", "Disease areas"), ("growth_pct", "Avg growth"),
+        ("recent_sponsors", "Avg sponsors 2020-25"), ("share_late_phase", "Late phase"),
+        ("share_biologic", "Biologic"), ("median_duration_yrs", "Median duration (yrs)"),
+        ("largest_areas", "Largest areas"), ("fastest_growing", "Fastest growing"),
+    ]
+    return html.Section(
+        className="panel table-panel",
+        children=[
+            html.Div(
+                className="panel-heading",
+                children=[
+                    html.H2("Disease-area map (K-means clustering)"),
+                    html.P(
+                        f"{len(areas)} disease areas with 100+ trials, clustered on six standardized features: size, "
+                        "growth in trial starts (2020-2025 vs 2014-2019), late-phase share, biologic share, number of "
+                        "sponsors active since 2020 and median trial duration. COVID-19 is excluded as a pandemic outlier. "
+                        "Segments describe each group's average; individual areas can differ (obesity grew 353% but "
+                        "clusters with large, mature metabolic areas)."
+                    ),
+                ],
+            ),
+            dcc.Graph(figure=fig, style={"height": 560}),
+            dash_table.DataTable(
+                columns=[{"name": label, "id": col} for col, label in columns],
+                data=table.to_dict("records"),
+                style_as_list_view=True,
+                style_table={"overflowX": "auto"},
+                style_cell={
+                    "fontFamily": "Aptos, Segoe UI, Helvetica Neue, Arial, sans-serif",
+                    "fontSize": "14px",
+                    "padding": "10px 12px",
+                    "textAlign": "left",
+                    "whiteSpace": "normal",
+                    "height": "auto",
+                    "backgroundColor": "rgba(255, 253, 249, 0.96)",
+                    "color": PALETTE["ink"],
+                    "border": "none",
+                },
+                style_header={"backgroundColor": "#efe9dd", "fontWeight": "700", "color": PALETTE["ink"]},
+            ),
+        ],
+    )
+
+
 def build_dashboard_layout() -> html.Div:
     return html.Div(
         className="dashboard-shell",
@@ -704,6 +813,11 @@ def build_dashboard_layout() -> html.Div:
                                     "drug, biologic, genetic, and combination-product "
                                     "trials from 2000-2026."
                                 ),
+                                className="hero-description",
+                            ),
+                            html.P(
+                                f"Data: ClinicalTrials.gov registry as of {DATA_AS_OF}." if DATA_AS_OF
+                                else "Data: ClinicalTrials.gov registry export.",
                                 className="hero-description",
                             ),
                             html.P(
@@ -959,6 +1073,7 @@ def build_dashboard_layout() -> html.Div:
                     )
                 ],
             ),
+            *([area_section] if (area_section := build_disease_area_section()) is not None else []),
             *([segment_section] if (segment_section := build_segment_section()) is not None else []),
             html.Section(
                 className="panel table-panel",
