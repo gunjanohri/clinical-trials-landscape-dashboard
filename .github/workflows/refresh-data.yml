@@ -1,0 +1,57 @@
+name: Refresh ClinicalTrials.gov data
+
+# Run by hand from the Actions tab: downloads the current registry, rebuilds the
+# landscape and both K-means analyses, and commits the refreshed outputs.
+# Render redeploys the live dashboard when the commit lands.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download the ClinicalTrials.gov registry
+        run: python fetch_ctgov.py --output raw/ctg-studies.csv
+
+      - name: Check the download is complete
+        run: |
+          python - <<'EOF'
+          import json, pandas as pd
+          rows = len(pd.read_csv("raw/ctg-studies.csv", usecols=["NCT Number"]))
+          total = json.load(open("output/data_snapshot.json"))["registry_total"]
+          print(f"rows downloaded: {rows:,}; registry total: {total:,}")
+          assert rows >= 0.99 * total and rows > 500_000, "download looks incomplete; not committing"
+          EOF
+
+      - name: Rebuild the landscape
+        run: python build_clinical_trials_landscape.py
+
+      - name: Rebuild the K-means analyses
+        run: |
+          python sponsor_clustering.py
+          python disease_area_clustering.py
+
+      - name: Commit refreshed outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898729+github-actions[bot]@users.noreply.github.com"
+          git add output
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Refresh ClinicalTrials.gov data ($(date -u +%Y-%m-%d))"
+            git push
+          fi
